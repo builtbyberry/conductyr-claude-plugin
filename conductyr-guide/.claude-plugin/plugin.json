@@ -1,0 +1,11 @@
+{
+  "name": "conductyr-guide",
+  "version": "0.1.0",
+  "description": "Get work ready for Conductyr: turn an idea into issues its agents can finish without stopping to ask.",
+  "author": {
+    "name": "Built by Berry",
+    "url": "https://conductyr.com"
+  },
+  "homepage": "https://conductyr.com/docs",
+  "keywords": ["conductyr", "linear", "issues", "release", "agents"]
+}

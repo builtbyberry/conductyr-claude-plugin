@@ -1,0 +1,17 @@
+{
+  "name": "conductyr",
+  "owner": {
+    "name": "Built by Berry",
+    "url": "https://conductyr.com"
+  },
+  "metadata": {
+    "description": "Claude Code plugins for Conductyr."
+  },
+  "plugins": [
+    {
+      "name": "conductyr-guide",
+      "source": "./conductyr-guide",
+      "description": "Get work ready for Conductyr: turn an idea into issues its agents can finish without stopping to ask."
+    }
+  ]
+}
