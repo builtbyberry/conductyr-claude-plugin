@@ -1,7 +1,7 @@
 {
   "name": "conductyr-guide",
   "version": "0.1.0",
-  "description": "Get work ready for Conductyr: turn an idea into issues its agents can finish without stopping to ask.",
+  "description": "Set up Conductyr for your repos, check the setup, and turn ideas into issues its agents can finish.",
   "author": {
     "name": "Built by Berry",
     "url": "https://conductyr.com"

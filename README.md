@@ -10,6 +10,6 @@ This plugin is for you, in your own Claude Code sessions. The build loop that Co
 claude --plugin-dir ./conductyr-guide
 ```
 
-Then ask for issues in your own words, such as "Write Conductyr issues for adding partial refunds", or type `/conductyr-guide:write-issues` followed by your idea.
+Then ask in your own words, such as "Help me set up Conductyr for this repo" or "Write Conductyr issues for adding partial refunds".
 
 See [what's in it](conductyr-guide/README.md).

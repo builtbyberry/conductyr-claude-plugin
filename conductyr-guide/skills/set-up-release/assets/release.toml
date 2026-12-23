@@ -1,0 +1,28 @@
+# Watch-only to start: it starts no agents and writes nothing to Linear or GitHub.
+slug = "payments-v2"          # short id, used in commands and branch names
+name = "Payments v2"
+branch_flow = "trunk"         # makes no branch while you watch
+
+[tracker]
+kind = "linear"
+project = "Payments v2"       # the Linear project's exact name
+write = false
+
+# One block per repo. An issue is built in the repo whose label it carries.
+[[repos]]
+label = "api"
+github = "acme/api"
+base_branch = "main"
+checkout = "~/code/api"
+
+[budget]
+cap_usd = 100                 # the whole release
+issue_cap_usd = 15            # one run
+
+[schedule]
+max_workers = 1
+autostart = false
+
+[mapping]
+startable_statuses = ["Todo"]
+# ready_label = "agent-ready" # agents then start only issues with this label
