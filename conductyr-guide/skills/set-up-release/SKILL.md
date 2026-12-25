@@ -72,7 +72,7 @@ Two things that catch people out:
 /usr/bin/python3 "${CLAUDE_SKILL_DIR}/scripts/preflight.py" ~/conductyr/payments-v2.toml
 ```
 
-This runs `conductyr check`, then looks at things that command doesn't cover: that each clone matches its repo, that you can push, that CI exists in every branch flow, that the build command's plugin and permissions are right, that someone can verify fixes, and that the write key works.
+This runs `conductyr check`, then looks at things that command doesn't cover: that each clone matches its repo, that you can push, that CI exists in every branch flow, that the build command's plugin and permissions are right (board access included), what lounge visits may spend, that someone can verify fixes, and that the write key works.
 
 - **FIX** would stop the release. Fix the config yourself; for the rest, tell the person what to do.
 - **warn** may be fine. Say in a sentence what it means for them.
@@ -105,14 +105,16 @@ When they want agents to start, make these changes to the same file:
      "--model", "sonnet",
      "--max-budget-usd", "{budget_usd}",
      "--add-dir", "{run_dir}",
-     "--allowedTools", "Read Edit Write Glob Grep Bash(git:*) Bash(gh:*) Bash(npm:*) Bash(printenv:*) Bash(ls:*) Bash(sleep:*)",
+     "--allowedTools", "Read Edit Write Glob Grep Bash(git:*) Bash(gh:*) Bash(npm:*) Bash(printenv:*) Bash(ls:*) Bash(sleep:*) Bash(conductyr board:*) Bash(conductyr notes:*)",
      "--output-format", "stream-json", "--verbose",
    ]
    ```
 
    Replace `Bash(npm:*)` with the commands this repo's checks need. Runs don't load the person's own settings, plugins or MCP servers, so anything not allowed here is refused.
 
-   The example config that ships with Conductyr has `/build` as a placeholder. `/conductyr:build` is the real one. To let Conductyr repair a red main branch, add a `fix_command`: the same list with `/conductyr:fix {issue}`.
+   Keep the last two. `conductyr board` and `conductyr notes` are how agents leave handoffs, ideas and lessons for each other and for the person. Without them the work still gets done, but that is lost.
+
+   Use this command rather than the one in the example config that ships with Conductyr, which leaves out `--plugin-dir` and the permissions. To let Conductyr repair a red main branch, add a `fix_command`: the same list with `/conductyr:fix {issue}`. The example's `/fix` is a placeholder.
 4. **The reviewers.** Whoever verifies a fix can't have found the problem or written the fix, so `verify_command` is needed even with Codex. It's long, and has to be exact, so copy it from the example instead of retyping it. This adds it to the end of the file, which is why `[workers]` goes last:
 
    ```sh
@@ -121,12 +123,20 @@ When they want agents to start, make these changes to the same file:
 
    With Codex installed and signed in, that's all. Without Codex, do the same for `check_command` and `review_command`. Fresh Claude sessions then do the reviews, and the page marks them as not independent.
 5. **Guard.** Add `[guard] deny` above `[workers]` with the commands you found in step 2, such as `deny = ["fly deploy", "kubectl"]`.
+6. **Lounge visits.** Tell them about this one, because it's on by default and spends a little with no issue behind it. When a release that Claude builds has `autostart` on and nothing ready to start, an agent may drop into the lounge, a chat channel on the board. A visit is capped at about $0.10, and a project's visits at about $1 in 24 hours. It counts toward the release's cap, and visits give way to real work. They need Claude Code 2.1.295 or later.
+
+   Ask whether to keep them. To turn them off, add this above `[workers]`:
+
+   ```toml
+   [lounge]
+   daily_usd = 0
+   ```
 
 Leave `autostart = false`, and run the check from step 5 again. The `check`, `review` and `verify` lines should each name a reviewer.
 
 ## 8. Start
 
-Before the last step, tell the person in a few lines what will happen: which issues would start first (from `conductyr status`), how many at once, the most it can spend, where the work lands, and how to stop it with `conductyr stop <slug>`.
+Before the last step, tell the person in a few lines what will happen: which issues would start first (from `conductyr status`), how many at once, the most it can spend, whether lounge visits are on and their daily limit, where the work lands, and how to stop it with `conductyr stop <slug>`.
 
 After a yes, set `autostart = true`, run the check once more, and run `conductyr add <file>`. Then watch the first issue start with `conductyr status`.
 
@@ -141,6 +151,7 @@ Run the check from step 5 on its config first. `conductyr list` shows where the 
 - **Nothing starts:** `conductyr status` gives a reason for each issue. If they all say they would start, `autostart` is off.
 - **Nothing merges:** usually no CI on pull requests, no reviewer, or `[merge] by = "person"`.
 - **Works in a terminal, but not from the daemon:** the daemon keeps the `PATH` from when `install-agent` last ran. Offer to run it again from a terminal where `claude`, `codex` and `gh` all work.
+- **Set up before 0.4.0:** the build and fix commands probably lack `Bash(conductyr board:*)` and `Bash(conductyr notes:*)`, and lounge visits are now on. Add the first, and ask about the second (step 7).
 
 A change to the file takes effect when `conductyr add` runs again. If agents are working, say so before you change anything they rely on.
 

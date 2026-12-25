@@ -180,6 +180,11 @@ def parse_toml(text):
             pair(here)
 
 
+def version_of(text):
+    m = re.search(r"(\d+)\.(\d+)\.(\d+)", text)
+    return tuple(int(n) for n in m.groups()) if m else (0, 0, 0)
+
+
 # --- The Mac ------------------------------------------------------------------
 
 def check_tools():
@@ -187,6 +192,8 @@ def check_tools():
         code, out = run("conductyr", "--version")
         if code:
             return [("fix", "Conductyr isn't installed", "brew install builtbyberry/tap/conductyr")]
+        if version_of(out) < (0, 4, 0):
+            return [("warn", out + " is older than this check expects", "brew upgrade conductyr, when no agents are working")]
         return [("ok", out, "")]
 
     def git():
@@ -335,6 +342,13 @@ def may_run(allowed, program):
     return bool(re.search(r"\bBash(?!\()|Bash\(\s*(\*|%s[\s:*)])" % re.escape(program), allowed))
 
 
+def board_gaps(allowed):
+    """The board commands an agent would be refused."""
+    if re.search(r"Bash\(\s*conductyr(:\*|\s*\*|\s*\))", allowed):
+        return []
+    return [c for c in ("conductyr board", "conductyr notes") if not may_run(allowed, c)]
+
+
 def check_builds(cfg):
     workers = cfg.get("workers", {})
     command = workers.get("command")
@@ -356,6 +370,11 @@ def check_builds(cfg):
         if re.search(r"(^| )/(build|fix) ", text):
             out.append(("warn", "workers.%s calls the example's placeholder command" % key,
                         "use /conductyr:build and /conductyr:fix, unless your repos have their own"))
+        gaps = board_gaps(allowed_tools(cmd) or "") if allowed_tools(cmd) is not None else []
+        if gaps:
+            out.append(("warn", "workers.%s doesn't allow %s" % (key, " or ".join(gaps)),
+                        "agents can't leave handoffs, ideas or notes; add %s to --allowedTools"
+                        % " ".join("Bash(%s:*)" % g for g in gaps)))
     allowed = allowed_tools(command)
     if allowed is not None:
         for need in ("git", "gh"):
@@ -400,6 +419,25 @@ def check_builds(cfg):
     return out
 
 
+def check_lounge(cfg):
+    """Idle visits: on by default, and only for a release that Claude builds."""
+    command = cfg.get("workers", {}).get("command")
+    autostart = cfg.get("schedule", {}).get("autostart")
+    if not command and not autostart:
+        return []  # only watching
+    builder = cfg.get("agents", {}).get("builder") or os.path.basename((command or ["claude"])[0])
+    if builder != "claude":
+        return []
+    lounge = cfg.get("lounge", {})
+    visit, day = lounge.get("visit_usd", 0.10), lounge.get("daily_usd", 1.0)
+    if visit <= 0 or day <= 0:
+        return [("ok", "Lounge visits are off", "")]
+    when = "now that autostart is on" if autostart else "once autostart is turned on"
+    return [("warn", "Lounge visits are on: idle agents may chat %s" % when,
+             "up to about $%.2f a visit and $%.2f a day per project, within the release's cap; "
+             "[lounge] daily_usd = 0 turns them off" % (visit, day))]
+
+
 def check_settings(cfg):
     out = []
     budget, schedule = cfg.get("budget", {}), cfg.get("schedule", {})
@@ -416,6 +454,7 @@ def check_settings(cfg):
                     "each run may spend up to $%g, the release up to $%g" % (one, cap)))
     else:
         out.append(("ok", "autostart is off, so adding this release starts nothing", ""))
+    out += check_lounge(cfg)
     if cfg.get("branch_flow", "release") == "release":
         out.append(("warn", "Adding it creates the branch release/%s on GitHub, if it isn't there" % cfg.get("slug"),
                     "in each repo; use branch_flow = \"trunk\" to try things without one"))

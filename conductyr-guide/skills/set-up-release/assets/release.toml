@@ -26,3 +26,8 @@ autostart = false
 [mapping]
 startable_statuses = ["Todo"]
 # ready_label = "agent-ready" # agents then start only issues with this label
+
+# With autostart on, idle agents may chat in the lounge, for up to about $1 a
+# day per project. To turn that off, uncomment both lines.
+# [lounge]
+# daily_usd = 0
