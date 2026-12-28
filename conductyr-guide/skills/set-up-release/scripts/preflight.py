@@ -187,14 +187,27 @@ def version_of(text):
 
 # --- The Mac ------------------------------------------------------------------
 
+def update_notice():
+    """What Conductyr itself says about a newer version, or a daemon still on an old one."""
+    try:
+        update = json.loads(run("conductyr", "status", "--json")[1]).get("update")
+    except (ValueError, AttributeError):
+        return []
+    if not update:
+        return []
+    return [("warn", update.get("message", "A newer Conductyr is out"),
+             "when no agents are working: " + ", then ".join(update.get("commands", [])))]
+
+
 def check_tools():
     def conductyr():
         code, out = run("conductyr", "--version")
         if code:
             return [("fix", "Conductyr isn't installed", "brew install builtbyberry/tap/conductyr")]
-        if version_of(out) < (0, 4, 0):
-            return [("warn", out + " is older than this check expects", "brew upgrade conductyr, when no agents are working")]
-        return [("ok", out, "")]
+        if version_of(out) < (0, 6, 0):
+            return [("warn", out + " is older than this check expects",
+                     "when no agents are working: brew upgrade conductyr, then conductyr install-agent")]
+        return [("ok", out, "")] + update_notice()
 
     def git():
         return [("ok", "git is installed", "")] if run("git", "--version")[0] == 0 else \
@@ -349,7 +362,8 @@ def board_gaps(allowed):
     return [c for c in ("conductyr board", "conductyr notes") if not may_run(allowed, c)]
 
 
-def check_builds(cfg):
+def check_builds(cfg, checked=""):
+    """`checked` is what `conductyr check` printed."""
     workers = cfg.get("workers", {})
     command = workers.get("command")
     if not command:
@@ -395,6 +409,7 @@ def check_builds(cfg):
     if not workers.get("fix_command"):
         out.append(("warn", "No fix_command", "optional: a red base branch then waits for a person"))
 
+    before = len(out)
     codex = codex_ready(cfg)
     reviewer = cfg.get("agents", {}).get("reviewer", "auto")
     if reviewer != "claude" and codex is None:
@@ -408,12 +423,24 @@ def check_builds(cfg):
         out.append(("fix", "No verify_command",
                     "the first review that finds a problem would stop, with no one left to verify the fix; "
                     "copy it from the example config"))
+    if any(level == "fix" and "_command" in what for level, what, _ in out[before:]):
+        pass  # said already
+    elif re.search(r"^\s*(check|review|verify): no reviewer", checked, re.M):
+        out.append(("fix", "A gate has no reviewer (see the lines from conductyr check)",
+                    "nothing merges without one; copy the missing command from the example config"))
+    elif "no verifier is left" in checked:
+        out.append(("fix", "No one is left to verify a fix (see the warning from conductyr check)",
+                    "give verify_command a model that neither the build command nor the reviewer uses"))
     if cfg.get("tracker", {}).get("write", True):
         if run("conductyr", "auth", "linear", "--write", "--check")[0]:
             out.append(("fix", "No working Linear key with write access",
                         "run in your own terminal: conductyr auth linear --write"))
         else:
             out.append(("ok", "Linear write key works", ""))
+    elif cfg.get("branch_flow", "release") == "release":
+        out.append(("fix", "tracker.write is false, but this release ends with a review of the whole release",
+                    "what it finds can't be filed, so the release pull request could stay a draft; "
+                    "remove write = false"))
     else:
         out.append(("warn", "tracker.write is false", "issues won't move or show their pull requests in Linear"))
     return out
@@ -434,7 +461,7 @@ def check_lounge(cfg):
         return [("ok", "Lounge visits are off", "")]
     when = "now that autostart is on" if autostart else "once autostart is turned on"
     return [("warn", "Lounge visits are on: idle agents may chat %s" % when,
-             "up to about $%.2f a visit and $%.2f a day per project, within the release's cap; "
+             "up to about $%.2f a visit and $%.2f per project each calendar day, within the release's cap; "
              "[lounge] daily_usd = 0 turns them off" % (visit, day))]
 
 
@@ -456,6 +483,11 @@ def check_settings(cfg):
         out.append(("ok", "autostart is off, so adding this release starts nothing", ""))
     out += check_lounge(cfg)
     if cfg.get("branch_flow", "release") == "release":
+        if cfg.get("workers", {}).get("command"):
+            out.append(("warn", "Once every issue is merged, each repo's whole release gets a review",
+                        "%s, for up to $%g each; a serious problem becomes a new issue%s, so leave room in the cap"
+                        % ("it starts by itself" if schedule.get("autostart") else "with autostart on it starts by itself",
+                           one, " that agents build" if schedule.get("autostart") else "")))
         out.append(("warn", "Adding it creates the branch release/%s on GitHub, if it isn't there" % cfg.get("slug"),
                     "in each repo; use branch_flow = \"trunk\" to try things without one"))
     return out
@@ -499,7 +531,7 @@ def main(argv):
             with ThreadPoolExecutor(8) as pool:
                 per_repo = list(pool.map(lambda r: check_repo(r, flow, builds), repos))
             rows += show("Repos", [r for one in per_repo for r in one])
-            rows += show("Agents", check_builds(cfg))
+            rows += show("Agents", check_builds(cfg, text))
             rows += show("What adding it does", check_settings(cfg))
     fixes = sum(r[0] == "fix" for r in rows)
     unsure = sum(r[0] == "ask" for r in rows)
