@@ -1,15 +1,16 @@
 # Conductyr guide
 
-Skills that help you get work ready for [Conductyr](https://conductyr.com), and get it moving again when it stops.
+Skills that help you get work ready for [Conductyr](https://conductyr.com), get it moving again when it stops, and decide when it's ready to merge.
 
 | Skill | What it does |
 | --- | --- |
 | `/conductyr-guide:set-up-release` | Walks you through your tools, repos and `release.toml`, and checks that the setup can finish a release. Start here. |
 | `/conductyr-guide:write-issues` | Turns an idea into issues with one behavior each, a clear "Done when" and the right blockers. Also fixes issues that keep failing their plan check. |
 | `/conductyr-guide:unblock-release` | Finds out why a release or an issue has stopped, explains it in plain words, and suggests the fix. |
+| `/conductyr-guide:review-release` | Weighs what the release review found, tries what no agent could, and tells you whether to merge. |
 
-They draft and check without asking. They ask before they change anything in Linear or your repos, register or restart a release, answer a question or let agents start.
+They draft and check without asking. They ask before they change anything in Linear or your repos, register or restart a release, answer a question, let agents start or merge anything.
 
-The two scripts only read. You can run them yourself: `python3 skills/set-up-release/scripts/preflight.py release.toml` checks a setup, and `python3 skills/unblock-release/scripts/stuck.py` shows what's holding things up.
+The scripts only read. You can run them yourself: `python3 skills/set-up-release/scripts/preflight.py release.toml` checks a setup, and `python3 skills/unblock-release/scripts/stuck.py` shows what's holding things up, and `python3 skills/review-release/scripts/release.py` shows what's left before you merge a release.
 
 To create the issues for you, Claude Code needs a Linear connection with write access. Without one, you get text ready to paste.
