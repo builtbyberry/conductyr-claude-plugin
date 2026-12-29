@@ -40,30 +40,36 @@ Find out what you can yourself, from the clone:
 
 - its GitHub name and main branch;
 - how it's built and tested, and which commands CI runs. Agents need permission for those commands later;
-- whether CI runs on pull requests. Conductyr merges only when CI is green, so **a repo with no CI never merges anything**. If there's none, offer to write a small workflow that runs the existing tests;
-- whether a new teammate could build it from the README, `CLAUDE.md` or `AGENTS.md`. An agent starts from the same place. If the setup or test commands aren't written down, offer to add them;
+- whether CI runs on pull requests. Conductyr merges only when CI is green, so **a repo with no CI never merges anything**. If there's none, offer to write a small workflow that runs the existing tests. If the workflow lists branches, a release branch needs `release/**` in that list too, or its pull requests get no CI;
+- whether a new teammate could build it from the README, `CLAUDE.md` or `AGENTS.md`. An agent starts from the same place. If the setup or test commands aren't written down, offer to add them, and try them in a fresh worktree first. Watch for a setup command that would touch a database the person uses, such as one that runs migrations;
+- whether a merge to main deploys anything. If it does, or you can't tell, say so, and suggest a release branch;
 - commands an agent should never run, such as a deploy. These go in `[guard] deny`.
 
 ## 3. Ask what's left
 
 Ask only what you couldn't find, in one message, with a suggestion for each:
 
-1. Which Linear project holds the issues? Use its exact name.
+1. Which Linear project holds the issues? One project is one release, so it needs a project of its own that can be finished. If there isn't one, suggest a name for this batch of work, such as "Payments: Refunds", not one for the whole product.
 2. Which label marks each repo's issues? Every issue needs exactly one.
 3. What's the most this release may spend, and the most for one run?
 4. Should finished work collect on a release branch for a final review (the default, and the safest), or go straight to main?
 
 For a first release, suggest two or three small issues, one agent at a time and a low cap. The site suggests a release cap of about the run cap × the number of issues × 1.5. With a release branch, add at least one more run per repo for the review of the whole release (step 7).
 
-If you have a Linear tool, check that the project and labels exist and that its issues carry them.
+If you have a Linear tool, check that the project and labels exist and that its issues carry them. When something has to be created, settle these in the same message, because they're awkward to change later:
+
+- **The team.** Conductyr files follow-up work in the Backlog of the issue's team. A product with steady work is better off with its own team; a one-off can share one. Moving issues to another team later changes their numbers.
+- **The `needs-decision` label.** Conductyr puts it on an issue that waits for an answer, and can't if the team doesn't have it.
+- **The "Ready to merge" status.** Without it, that one status change is skipped. Everything else works.
 
 ## 4. Write a config that only watches
 
 Start from `${CLAUDE_SKILL_DIR}/assets/release.toml` and fill in their answers. Save it outside the product repo, because it names paths on this Mac. `~/conductyr/<slug>.toml` is a good place unless they have one.
 
-Two things that catch people out:
+Three things that catch people out:
 
 - `slug`, `name` and `branch_flow` go above the first `[section]`. Below one, they belong to that section and the file won't load.
+- `project` takes the project's exact name or its ID. With the ID, renaming the project in Linear doesn't break the release.
 - Unknown keys are errors. Look a key up in https://conductyr.com/docs/reference/release-config instead of guessing. The example config that ships with Conductyr, `$(brew --prefix)/share/conductyr/examples/release.toml`, always matches the installed version.
 
 ## 5. Check it
@@ -72,7 +78,7 @@ Two things that catch people out:
 /usr/bin/python3 "${CLAUDE_SKILL_DIR}/scripts/preflight.py" ~/conductyr/payments-v2.toml
 ```
 
-This runs `conductyr check`, then looks at things that command doesn't cover: that each clone matches its repo, that you can push, that CI exists in every branch flow, that the build command's plugin and permissions are right (board access included), what lounge visits may spend, that someone can verify fixes, what the review of the whole release may spend, and that the write key works.
+This runs `conductyr check`, then looks at things that command doesn't cover: that each clone matches its repo, that you can push, that CI runs on pull requests into the branch in use, and into a release branch, that the build command's plugin and permissions are right (board access included), what lounge visits may spend, that someone can verify fixes, what the review of the whole release may spend, and that the write key works.
 
 - **FIX** would stop the release. Fix the config yourself; for the rest, tell the person what to do.
 - **warn** may be fine. Say in a sentence what it means for them.
@@ -163,6 +169,7 @@ Run the check from step 5 on its config first. `conductyr list` shows where the 
 - **Needs you says a run could not start:** Conductyr tried three times and failed for the same reason, which is on the card. Fix that; it tries again by itself.
 - **An agent's pull request is refused for its base branch:** from 0.8.0, a run by Claude has to name the release's own branch. Conductyr's build and fix commands do. If the repo has its own, they need `gh pr create --base` with the value of `CONDUCTYR_BASE_BRANCH`. Only that command is refused, so the release carries on.
 - **Works in a terminal, but not from the daemon:** the daemon keeps the `PATH` from when `install-agent` last ran. Offer to run it again from a terminal where `claude`, `codex` and `gh` all work.
+- **The release needs another name:** do it before anything is built, since `slug` also names the release branch. Change `slug` and `name`, then, after a yes, run `conductyr remove <old slug>` and `conductyr add <file>`. The old one stays in `conductyr list` as removed.
 - **Set up before 0.4.0:** the build and fix commands probably lack `Bash(conductyr board:*)` and `Bash(conductyr notes:*)`, and lounge visits are now on. Add the first, and ask about the second (step 7).
 - **Set up before 0.5.0:** the config still works. What's new is the review of the whole release and its cost (step 7), so check that the cap has room for it, and that `write = false` is gone.
 - **Set up before 0.7.0 or 0.8.0:** nothing in the config has to change, as long as the build and fix commands allow `Bash(conductyr notes:*)`.

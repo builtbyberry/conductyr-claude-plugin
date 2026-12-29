@@ -305,25 +305,85 @@ def check_repo(repo, flow, builds):
 
     # `conductyr check` looks at CI itself when branch_flow is "release".
     if flow != "release":
-        out.append(check_ci(name, repo.get("integration_branch") if flow == "integration" else base))
+        # While it only watches, the branch flow may still change.
+        out += check_ci(name, repo.get("integration_branch") if flow == "integration" else base, not builds)
     return out
 
 
-def check_ci(name, branch):
+def pr_filter(body):
+    """What a workflow says about pull requests: None if it doesn't run on them,
+    [] if it runs on all, a list of branch patterns, or "?" if this can't tell."""
+    body = re.sub(r"(^|\s)#.*", "", body, flags=re.M)
+    lines = [l.rstrip() for l in body.splitlines() if l.strip()]
+    for i, line in enumerate(lines):
+        m = re.match(r"(\s+)pull_request\s*:(.*)$", line)
+        if not m:
+            continue
+        if m.group(2).strip():
+            return "?"
+        block = []
+        for l in lines[i + 1:]:
+            if len(l) - len(l.lstrip()) <= len(m.group(1)):
+                break
+            block.append(l)
+        text = "\n".join(block)
+        if re.search(r"branches-ignore|^\s*(paths|paths-ignore|types)\s*:", text, re.M):
+            return "?"
+        found = re.search(r"^\s*branches\s*:\s*(\[[^\]]*\]|(?:\n\s*-[^\n]*)+)", text, re.M)
+        if not found:
+            return "?" if "branches" in text else []
+        names = [n.strip(" '\"") for n in re.split(r"[,\n]", re.sub(r"\n\s*-", "\n", found.group(1).strip("[]")))]
+        names = [n for n in names if n]
+        return "?" if any(re.search(r"[!?+\[\]]", n) for n in names) else names
+    if re.search(r"^['\"]?on['\"]?\s*:[^\n]*\bpull_request\b", body, re.M) or \
+            re.search(r"^\s*-\s*pull_request\s*$", body, re.M):
+        return []
+    return "?" if re.search(r"\bpull_request\b", body) else None
+
+
+def runs_on(patterns, branch):
+    """GitHub's rule for these: * stops at a slash and ** doesn't."""
+    def matches(p):
+        parts = re.split(r"(\*\*|\*)", p)
+        return re.fullmatch("".join({"**": ".*", "*": "[^/]*"}.get(x, re.escape(x)) for x in parts), branch)
+    return not patterns or any(matches(p) for p in patterns)
+
+
+def check_ci(name, branch, may_use_release=False):
     code, text = run("gh", "api", "repos/%s/contents/.github/workflows?ref=%s" % (name, branch))
     if code and "404" not in text:
-        return ("ask", "%s: couldn't read its workflows" % name, "check that CI runs on pull requests")
+        return [("ask", "%s: couldn't read its workflows" % name, "check that CI runs on pull requests")]
     files = [] if code else [f["path"] for f in json.loads(text)
                              if f["path"].endswith((".yml", ".yaml"))]
+    found = []
     for path in files:
         code, body = run("gh", "api", "-H", "Accept: application/vnd.github.raw",
                          "repos/%s/contents/%s?ref=%s" % (name, path, branch))
-        body = re.sub(r"#.*", "", body)
-        if code == 0 and re.search(r"\bpull_request\b", body):
-            return ("ok", "%s: %s runs on pull requests" % (name, os.path.basename(path)),
-                    "make sure its filters include %s" % branch)
-    return ("warn", "%s: found no GitHub workflow that runs on pull requests" % name,
-            "nothing merges without green CI; add one, unless CI runs somewhere else")
+        rule = "?" if code else pr_filter(body)
+        if rule is not None:
+            found.append((os.path.basename(path), rule))
+    if not found:
+        return [("warn", "%s: found no GitHub workflow that runs on pull requests" % name,
+                 "nothing merges without green CI; add one, unless CI runs somewhere else")]
+
+    def into(target):
+        sure = [f for f, rule in found if rule != "?" and runs_on(rule, target)]
+        return sure, [f for f, rule in found if rule == "?"]
+
+    out = []
+    sure, unsure = into(branch)
+    if sure:
+        out.append(("ok", "%s: CI runs on pull requests into %s (%s)" % (name, branch, ", ".join(sure)), ""))
+    elif unsure:
+        out.append(("ask", "%s: can't tell if %s runs on every pull request into %s" % (name, ", ".join(unsure), branch),
+                    "read its pull_request filters"))
+    else:
+        out.append(("fix", "%s: no workflow runs on pull requests into %s" % (name, branch),
+                    "nothing merges without green CI; add %s to the branches under pull_request" % branch))
+    if may_use_release and not any(into("release/x")):
+        out.append(("warn", "%s: no workflow runs on pull requests into a release branch" % name,
+                    "to build on one, first add 'release/**' to the branches under pull_request and push"))
+    return out
 
 
 # --- The config ---------------------------------------------------------------
