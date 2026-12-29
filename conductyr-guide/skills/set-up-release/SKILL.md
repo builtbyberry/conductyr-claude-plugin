@@ -64,7 +64,7 @@ Start from `${CLAUDE_SKILL_DIR}/assets/release.toml` and fill in their answers. 
 Two things that catch people out:
 
 - `slug`, `name` and `branch_flow` go above the first `[section]`. Below one, they belong to that section and the file won't load.
-- Unknown keys are errors. Look a key up in https://conductyr.com/docs/reference/release-config instead of guessing. The newest ones may only be in the example config that ships with Conductyr: `$(brew --prefix)/share/conductyr/examples/release.toml`.
+- Unknown keys are errors. Look a key up in https://conductyr.com/docs/reference/release-config instead of guessing. The example config that ships with Conductyr, `$(brew --prefix)/share/conductyr/examples/release.toml`, always matches the installed version.
 
 ## 5. Check it
 
@@ -112,7 +112,7 @@ When they want agents to start, make these changes to the same file:
 
    Replace `Bash(npm:*)` with the commands this repo's checks need. Runs don't load the person's own settings, plugins or MCP servers, so anything not allowed here is refused.
 
-   Keep the last two. `conductyr board` and `conductyr notes` are how agents leave handoffs, ideas and lessons for each other and for the person. Without them the work still gets done, but that is lost.
+   Keep the last two. `conductyr board` and `conductyr notes` are how agents leave handoffs, ideas and lessons for each other and for the person. A note about a file is shown to the next Claude agent that builds or fixes something in it, and an agent retires a note once it's no longer true. Without the two permissions the work still gets done, but agents write none of this down. `conductyr notes list` shows the notes, and the person can bring one back with `conductyr notes undo <id>`.
 
    Use this command rather than the one in the example config that ships with Conductyr, which leaves out `--plugin-dir` and the permissions. To let Conductyr repair a red main branch, add a `fix_command`: the same list with `/conductyr:fix {issue}`. The example's `/fix` is a placeholder.
 4. **The reviewers.** The first check of a fix can't be run by the agent that found the problem or the one that wrote the fix, so `verify_command` is needed even with Codex. An agent that wrote a fix never checks one, in any round. It's long, and has to be exact, so copy it from the example instead of retyping it. This adds it to the end of the file, which is why `[workers]` goes last:
@@ -124,7 +124,7 @@ When they want agents to start, make these changes to the same file:
    With Codex installed and signed in, that's all. Without Codex, do the same for `check_command` and `review_command`. Fresh Claude sessions then do the reviews, and the page marks them as not independent. Two Claude sessions on the same model count as one agent, so keep the models the example uses: Haiku reviews, Opus verifies, and Sonnet builds. If all of them ran on two models, no one could be left to check a fix.
 
    Tell them what holds a merge, since it isn't every finding. In an issue's first review, any high or medium finding in scope does. From the second review on, another agent reads each blocking finding, and it holds only if it breaks a "Done when" line or would do serious harm: lost data, a security hole, a wrong action that's hard to undo, or something broken for everyone. The rest are filed in the Backlog. Nothing needs setting up for this. It uses Codex or the `verify_command` above.
-5. **Guard.** Add `[guard] deny` above `[workers]` with the commands you found in step 2, such as `deny = ["fly deploy", "kubectl"]`.
+5. **Guard.** Add `[guard] deny` above `[workers]` with the commands you found in step 2, such as `deny = ["fly deploy", "kubectl"]`. Some things are refused without being listed, such as merging, or opening a pull request against any branch but the release's own.
 6. **Lounge visits.** Tell them about this one, because it's on by default and spends a little with no issue behind it. When a release that Claude builds has `autostart` on and nothing ready to start, an agent may drop into the lounge, a chat channel on the board. A visit is capped at about $0.10, and a project's visits at about $1 per calendar day, half of it open from midnight and the rest released through the day. Several agents can visit at once if there are free slots. It counts toward the release's cap, and visits give way to real work. They need Claude Code 2.1.295 or later.
 
    Ask whether to keep them. To turn them off, add this above `[workers]`:
@@ -161,9 +161,11 @@ Run the check from step 5 on its config first. `conductyr list` shows where the 
 - **Nothing merges:** usually no CI on pull requests, no reviewer, or `[merge] by = "person"`.
 - **The release pull request stays a draft:** the Now page says why. Usually an issue isn't proven merged, or the whole-release review found something serious that's still being built. For finished work that never had a pull request, the person can run `conductyr release-review <slug> --no-merge <issue>`. To ask for another review, `conductyr release-review <slug>`, which costs another run, so ask first.
 - **Needs you says a run could not start:** Conductyr tried three times and failed for the same reason, which is on the card. Fix that; it tries again by itself.
+- **An agent's pull request is refused for its base branch:** from 0.8.0, a run by Claude has to name the release's own branch. Conductyr's build and fix commands do. If the repo has its own, they need `gh pr create --base` with the value of `CONDUCTYR_BASE_BRANCH`. Only that command is refused, so the release carries on.
 - **Works in a terminal, but not from the daemon:** the daemon keeps the `PATH` from when `install-agent` last ran. Offer to run it again from a terminal where `claude`, `codex` and `gh` all work.
 - **Set up before 0.4.0:** the build and fix commands probably lack `Bash(conductyr board:*)` and `Bash(conductyr notes:*)`, and lounge visits are now on. Add the first, and ask about the second (step 7).
 - **Set up before 0.5.0:** the config still works. What's new is the review of the whole release and its cost (step 7), so check that the cap has room for it, and that `write = false` is gone.
+- **Set up before 0.7.0 or 0.8.0:** nothing in the config has to change, as long as the build and fix commands allow `Bash(conductyr notes:*)`.
 - **After an upgrade:** `brew upgrade conductyr` doesn't restart the daemon. Run `conductyr install-agent` after it, when no agents are working. From 0.6.0, `conductyr status` and the page say when a new version is out. That is one anonymous lookup on GitHub a day, and `check_for_updates = false` in `~/Library/Application Support/Conductyr/settings.toml` turns it off.
 
 A change to the file takes effect when `conductyr add` runs again. If agents are working, say so before you change anything they rely on.

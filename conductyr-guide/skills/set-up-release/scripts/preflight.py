@@ -204,7 +204,7 @@ def check_tools():
         code, out = run("conductyr", "--version")
         if code:
             return [("fix", "Conductyr isn't installed", "brew install builtbyberry/tap/conductyr")]
-        if version_of(out) < (0, 6, 0):
+        if version_of(out) < (0, 8, 0):
             return [("warn", out + " is older than this check expects",
                      "when no agents are working: brew upgrade conductyr, then conductyr install-agent")]
         return [("ok", out, "")] + update_notice()
@@ -387,7 +387,7 @@ def check_builds(cfg, checked=""):
         gaps = board_gaps(allowed_tools(cmd) or "") if allowed_tools(cmd) is not None else []
         if gaps:
             out.append(("warn", "workers.%s doesn't allow %s" % (key, " or ".join(gaps)),
-                        "agents can't leave handoffs, ideas or notes; add %s to --allowedTools"
+                        "agents can't leave handoffs or ideas, or keep notes up to date; add %s to --allowedTools"
                         % " ".join("Bash(%s:*)" % g for g in gaps)))
     allowed = allowed_tools(command)
     if allowed is not None:
