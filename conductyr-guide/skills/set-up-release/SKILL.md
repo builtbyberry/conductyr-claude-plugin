@@ -118,6 +118,8 @@ When they want agents to start, make these changes to the same file:
 
    Replace `Bash(npm:*)` with the commands this repo's checks need. Runs don't load the person's own settings, plugins or MCP servers, so anything not allowed here is refused.
 
+   Copying `.env.example` to `.env` can be refused even when `cp` is on the list, and then the tests fail for want of settings. If a fresh worktree needs steps like that, offer to put them in one script in the repo, such as `bin/setup-worktree`, allow it with `Bash(bin/setup-worktree)`, and name it in `CLAUDE.md`.
+
    Keep the last two. `conductyr board` and `conductyr notes` are how agents leave handoffs, ideas and lessons for each other and for the person. A note about a file is shown to the next Claude agent that builds or fixes something in it, and an agent retires a note once it's no longer true. Without the two permissions the work still gets done, but agents write none of this down. `conductyr notes list` shows the notes, and the person can bring one back with `conductyr notes undo <id>`.
 
    Use this command rather than the one in the example config that ships with Conductyr, which leaves out `--plugin-dir` and the permissions. To let Conductyr repair a red main branch, add a `fix_command`: the same list with `/conductyr:fix {issue}`. The example's `/fix` is a placeholder.
@@ -130,7 +132,7 @@ When they want agents to start, make these changes to the same file:
    With Codex installed and signed in, that's all. Without Codex, do the same for `check_command` and `review_command`. Fresh Claude sessions then do the reviews, and the page marks them as not independent. Two Claude sessions on the same model count as one agent, so keep the models the example uses: Haiku reviews, Opus verifies, and Sonnet builds. If all of them ran on two models, no one could be left to check a fix.
 
    Tell them what holds a merge, since it isn't every finding. In an issue's first review, any high or medium finding in scope does. From the second review on, another agent reads each blocking finding, and it holds only if it breaks a "Done when" line or would do serious harm: lost data, a security hole, a wrong action that's hard to undo, or something broken for everyone. The rest are filed in the Backlog. Nothing needs setting up for this. It uses Codex or the `verify_command` above.
-5. **Guard.** Add `[guard] deny` above `[workers]` with the commands you found in step 2, such as `deny = ["fly deploy", "kubectl"]`. Some things are refused without being listed, such as merging, or opening a pull request against any branch but the release's own.
+5. **Guard.** Trying a denied command stops the whole release until a person resumes it, so list only what must never run. For anything else, leaving it out of `--allowedTools` is enough. Add `[guard] deny` above `[workers]` with the commands you found in step 2, such as `deny = ["fly deploy", "kubectl"]`. Some things are refused without being listed, such as merging, or opening a pull request against any branch but the release's own.
 6. **Lounge visits.** Tell them about this one, because it's on by default and spends a little with no issue behind it. When a release that Claude builds has `autostart` on and nothing ready to start, an agent may drop into the lounge, a chat channel on the board. A visit is capped at about $0.10, and a project's visits at about $1 per calendar day, half of it open from midnight and the rest released through the day. Several agents can visit at once if there are free slots. It counts toward the release's cap, and visits give way to real work. They need Claude Code 2.1.295 or later.
 
    Ask whether to keep them. To turn them off, add this above `[workers]`:
@@ -151,11 +153,13 @@ Leave `autostart = false`, and run the check from step 5 again. The `check`, `re
 
 ## 8. Start
 
-Before the last step, tell the person in a few lines what will happen: which issues would start first (from `conductyr status`), how many at once, the most it can spend, whether lounge visits are on and their daily limit, where the work lands, with a release branch that a review of the whole release comes last, and how to stop it with `conductyr stop <slug>`.
+Before the last step, tell the person in a few lines what will happen: which issues would start first (from `conductyr status`), how many at once, the most it can spend, whether lounge visits are on and their daily limit, where the work lands, with a release branch that a review of the whole release comes last, and how to stop it with `conductyr stop <slug> --reason "<why>"` (it needs a reason) and start it again with `conductyr resume <slug>`.
 
 After a yes, set `autostart = true`, run the check once more, and run `conductyr add <file>`. Then watch the first issue start with `conductyr status`.
 
-For a gentler start, set `ready_label` and put that label on one issue. Only that one runs.
+For a gentler start, move only one issue to a startable status. Or set `ready_label` and put that label on one issue. Only that one runs.
+
+When the first issue lands, look through its log in `log_dirs` for refused commands before you start the rest. An agent often works around a missing permission, for instance by leaving the tests to CI, so a merged issue doesn't prove the setup is right.
 
 Slack is optional and can come later: https://conductyr.com/docs/guides/connect-slack.
 

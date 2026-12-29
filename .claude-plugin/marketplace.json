@@ -11,7 +11,7 @@
     {
       "name": "conductyr-guide",
       "source": "./conductyr-guide",
-      "description": "Set up Conductyr for your repos, check the setup, and turn ideas into issues its agents can finish."
+      "description": "Set up Conductyr for your repos, turn ideas into issues its agents can finish, and get a stopped release moving again."
     }
   ]
 }
