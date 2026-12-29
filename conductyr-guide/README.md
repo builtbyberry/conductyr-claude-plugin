@@ -1,10 +1,11 @@
 # Conductyr guide
 
-Skills that help you get work ready for [Conductyr](https://conductyr.com), get it moving again when it stops, and decide when it's ready to merge.
+Skills that help you decide what a release is for, get work ready for [Conductyr](https://conductyr.com), get it moving again when it stops, and decide when it's ready to merge.
 
 | Skill | What it does |
 | --- | --- |
 | `/conductyr-guide:set-up-release` | Walks you through your tools, repos and `release.toml`, and checks that the setup can finish a release. Start here. |
+| `/conductyr-guide:release-brief` | Writes down who a release is for, why, and what must be true at the end, then checks that every issue serves a goal and every goal has an issue. |
 | `/conductyr-guide:write-issues` | Turns an idea into issues with one behavior each, a clear "Done when" and the right blockers. Also fixes issues that keep failing their plan check. |
 | `/conductyr-guide:unblock-release` | Finds out why a release or an issue has stopped, explains it in plain words, and suggests the fix. |
 | `/conductyr-guide:review-release` | Weighs what the release review found, tries what no agent could, and tells you whether to merge. |

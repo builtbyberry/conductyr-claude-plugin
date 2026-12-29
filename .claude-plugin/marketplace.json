@@ -11,7 +11,7 @@
     {
       "name": "conductyr-guide",
       "source": "./conductyr-guide",
-      "description": "Set up Conductyr for your repos, turn ideas into issues its agents can finish, get a stopped release moving again, and decide when a release is ready to merge."
+      "description": "Set up Conductyr for your repos, settle what a release is for, turn ideas into issues its agents can finish, get a stopped release moving again, and decide when a release is ready to merge."
     }
   ]
 }
