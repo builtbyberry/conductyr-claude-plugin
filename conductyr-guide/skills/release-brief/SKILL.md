@@ -144,7 +144,7 @@ The next step is usually writing the issues, or closing the gaps. When you write
 
 ## Checking again later
 
-The brief is only a guard if new work meets it too. When an issue is added to a release that has a brief, run steps 4 and 5 for that issue. That includes issues Conductyr files itself after its review of the whole release: they arrive without a goal, and they're already in the release.
+The brief is only a guard if new work meets it too. When an issue is added to a release that has a brief, run steps 4 and 5 for that issue. That includes issues Conductyr files itself after its review of the whole release: they arrive without a goal, and they're already in the release. If the release runs the person's own workflow, issues filed along the way are "left for later" instead, and join only when someone moves them to a startable status. That move is the moment to check them.
 
 Goals can change, but only when the person says so. Don't change one because the work turned out differently. Edit the brief with the date and what changed, then check the issues against it again.
 

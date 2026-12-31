@@ -1,0 +1,46 @@
+# A release that runs a workflow you already have. It starts nothing until
+# autostart is on or you run `conductyr run <issue>`. Needs Conductyr 0.13.0.
+# "acme-flow" is a made-up plugin: put your own command and paths in its place.
+slug = "payments-v2"          # short id, used in commands and branch names
+name = "Payments v2"
+branch_flow = "release"       # adding it makes release/payments-v2 on GitHub
+
+[tracker]
+kind = "linear"
+project = "Payments v2"       # the Linear project's exact name
+
+[[repos]]
+label = "api"
+github = "acme/api"
+base_branch = "main"
+checkout = "~/code/api"
+
+[workflow]
+owner = "external"
+push = ["claim/*", "feature/*"]   # every branch your workflow may push
+# check = false               # leave out Conductyr's review: green CI alone merges
+
+[budget]
+cap_usd = 100                 # the whole release
+issue_cap_usd = 15            # one run
+
+[schedule]
+max_workers = 1
+autostart = false
+
+[mapping]
+startable_statuses = ["Todo"]
+# tracking_labels = ["acme-tracking"]   # issues that only track progress
+
+# [lounge]                    # idle agents may chat, up to about $1 a day
+# daily_usd = 0               # per project; uncomment both lines to turn it off
+
+[workers]
+log_dirs = ["~/agent-logs/payments-v2"]
+command = [
+  "claude", "-p", "/acme-flow:ship {issue}",
+  "--plugin-dir", "/path/to/plugins/acme-flow",
+  "--max-budget-usd", "{budget_usd}",
+  "--allowedTools", "Bash,Read,Edit,Write,Skill,mcp__plugin_acme-flow_linear",
+  "--output-format", "stream-json", "--verbose",
+]

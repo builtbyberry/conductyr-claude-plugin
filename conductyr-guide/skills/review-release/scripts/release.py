@@ -148,13 +148,24 @@ def show_review(slug, v):
 def show_release(r, issues):
     print("%s (%s)" % (r.get("name"), r["slug"]))
     spend, counts = r.get("spend") or {}, r.get("counts") or {}
-    total = sum(v for v in counts.values() if isinstance(v, int))
+    # An issue that merged and then asked something counts under needs_you and
+    # again, on its own, under merged_asking.
+    asking = counts.get("merged_asking", 0)
+    merged = counts.get("merged", 0) + asking
+    total = sum(v for k, v in counts.items() if isinstance(v, int) and k != "merged_asking")
     print("  %s of %s issues merged, $%.2f of $%.2f used" % (
-        counts.get("merged", 0), total, spend.get("committed_usd", 0), spend.get("cap_usd", 0)))
+        merged, total, spend.get("committed_usd", 0), spend.get("cap_usd", 0)))
     held, unknown = [], False
     review = r.get("review") or {}
-    if counts.get("merged", 0) < total:
-        held.append("%d issues aren't merged" % (total - counts.get("merged", 0)))
+    if merged < total:
+        held.append("%d issues aren't merged" % (total - merged))
+    if asking:
+        print("  %d merged, but the step after the merge asked something. See the unblock-release script" % asking)
+    later = r.get("left_for_later") or []
+    if later:
+        print("  left for later: filed while the release ran, not built, and not holding it")
+        for i in later:
+            print("    %s  %s" % (i.get("key"), i.get("title", "")))
     for u in review.get("unproven") or []:
         held.append("not proven merged: %s" % (u if isinstance(u, str) else " ".join(str(x) for x in u.values() if isinstance(x, str))))
     if not r.get("ships_by_pr"):

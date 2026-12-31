@@ -26,6 +26,8 @@ Look before you ask. Skip whatever isn't there; none of it is needed to write a 
   - each `[[repos]]` `label`: an issue needs exactly one of these, or it never starts;
   - `[mapping]`: `startable_statuses` (default `Todo`), `ready_label` (default none) and `skip_labels` (default `blocked`, `needs-spec`);
   - `[gates] skip_plan_check_labels` (default `docs`, `dependencies`);
+  - `[reviews] small_label` (default none) and `[mapping] tracking_labels` (default none);
+  - `[workflow] owner`. If it's `external`, the person's own workflow builds the issues. There's no plan check, and that workflow may want its own labels or headings, so read its instructions too. The rest of this skill still holds, because Conductyr reviews the result against "Done when" unless the config says `check = false`;
   - `[schedule] autostart` (default off).
 - **The issues already there**, if you have a Linear tool: what's open in the project, so you don't write a duplicate and can link to work this depends on.
 
@@ -107,6 +109,8 @@ Check that every path you name exists, or say that it's new. Conductyr also read
 - Exactly one repo label from the config.
 - The `ready_label`, if the release has one, only on issues the person has said may start.
 - `docs` or `dependencies` only when that's all the issue does. By default those skip the plan check.
+- The `small_label`, if the release has one, only when the person agrees. The issue then gets one review and at most one round of fixes, and nobody rereads the whole change afterwards. It suits a change of well under 200 lines where a miss would be cheap.
+- Never a tracking label on real work. Conductyr leaves those issues out of the release.
 - Never a skip label, unless the person wants the issue held.
 
 ## 5. Put them in order
@@ -150,6 +154,8 @@ After a yes:
 3. Read them back, and report the links and anything that didn't save.
 
 Moving issues to a startable status is a separate decision, because it can start paid work. Say whether `autostart` is on, and let the person move them or tell you to.
+
+If the release runs the person's own workflow and has already started, new issues left in Backlog are "left for later": the release can finish without them. Moving one to a startable status makes it part of the release for good.
 
 With no Linear tool, the blocks are ready to paste. Put the title, labels and blockers above each one, and offer to save them all to a file.
 

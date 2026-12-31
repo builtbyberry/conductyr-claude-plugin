@@ -4,9 +4,12 @@
     python3 preflight.py                  check the tools, sign-ins and daemon
     python3 preflight.py release.toml     also check the config and its repos
 
-Runs `conductyr check`, then looks at what it doesn't cover. Everything here
-only reads: nothing is registered, started, written or changed, and no key is
-printed. Works with the Python that ships with Apple's command line tools.
+Runs `conductyr check`, then looks at what it doesn't cover. Nothing is
+registered, written or changed, no issue is started, and no key is printed. For
+a release that runs your own workflow ([workflow] owner = "external"),
+`conductyr check` also starts Claude Code, with that plugin's servers and start
+hooks, in a throwaway copy that can't push. Works with the Python that ships
+with Apple's command line tools.
 
 Exits 0 when nothing would stop a release, 1 when something would, 2 on misuse.
 """
@@ -204,7 +207,7 @@ def check_tools():
         code, out = run("conductyr", "--version")
         if code:
             return [("fix", "Conductyr isn't installed", "brew install builtbyberry/tap/conductyr")]
-        if version_of(out) < (0, 8, 0):
+        if version_of(out) < (0, 13, 0):
             return [("warn", out + " is older than this check expects",
                      "when no agents are working: brew upgrade conductyr, then conductyr install-agent")]
         return [("ok", out, "")] + update_notice()
@@ -225,7 +228,21 @@ def check_tools():
         code, out = run("claude", "--version")
         if code:
             return [("fix", "Claude Code isn't on this PATH", "install it, then run claude once to sign in")]
-        return [("ok", "Claude Code " + out.split(" ")[0], "")]
+        rows = [("ok", "Claude Code " + out.split(" ")[0], "")]
+        # `conductyr check` doesn't notice a login that has ended. The answer
+        # also holds an email address, so only this one field is used.
+        try:
+            signed_in = json.loads(run("claude", "auth", "status")[1]).get("loggedIn")
+        except (ValueError, AttributeError):
+            signed_in = None
+        if signed_in is False:
+            rows.append(("fix", "Claude Code isn't signed in, or its login has ended",
+                         "run in your own terminal: claude auth login"))
+        elif signed_in is None:
+            rows.append(("ask", "Couldn't tell if Claude Code is signed in", "claude auth status"))
+        else:
+            rows.append(("ok", "Claude Code is signed in", ""))
+        return rows
 
     def linear():
         if not shutil.which("conductyr"):
@@ -422,8 +439,62 @@ def board_gaps(allowed):
     return [c for c in ("conductyr board", "conductyr notes") if not may_run(allowed, c)]
 
 
+def external(cfg):
+    """True when the release runs the person's own workflow."""
+    return cfg.get("workflow", {}).get("owner") == "external"
+
+
+def check_workflow(cfg, checked=""):
+    """The person's own workflow. It needs a reviewer, but no plan check, no
+    verifier, no fix rounds and no Linear write key."""
+    workers, flow = cfg.get("workers", {}), cfg.get("workflow", {})
+    if not workers.get("command"):
+        return [("fix", "owner is \"external\", but workers.command is missing", "add the command that runs your workflow")]
+    out = []
+    for name, cmd in (("workers.command", workers["command"]), ("workflow.after_merge", flow.get("after_merge") or [])):
+        if not cmd or os.path.basename(cmd[0]) != "claude":
+            continue
+        for i, arg in enumerate(cmd):
+            if arg == "--plugin-dir" and i + 1 < len(cmd) and not os.path.isdir(os.path.expanduser(cmd[i + 1])):
+                out.append(("fix", "%s: %s isn't a folder" % (name, cmd[i + 1]), "name the plugin's folder, not a .zip"))
+        text = " ".join(cmd)
+        if not re.search(r"--output-format[ =]stream-json", text) or "--verbose" not in cmd:
+            out.append(("fix", "%s lacks --output-format stream-json --verbose" % name,
+                        "without them Conductyr can't see the cost or a missing sign-in"))
+        if allowed_tools(cmd) is None and not re.search(r"--(permission-mode|dangerously)", text):
+            out.append(("warn", "%s has no --allowedTools" % name,
+                        "nobody is there to approve a tool, so the agent is refused any that asks"))
+    if "{issue}" not in " ".join(workers["command"]):
+        out.append(("warn", "workers.command doesn't mention {issue}",
+                    "make sure your workflow learns the issue key some other way, such as $CONDUCTYR_ISSUE"))
+    if flow.get("check", True) is False:
+        out.append(("warn", "check = false: nobody but your workflow reviews a change", "it merges on green CI alone"))
+    # The review of the whole release needs a reviewer too.
+    if flow.get("check", True) is not False or cfg.get("branch_flow", "release") == "release":
+        reviewer, codex = cfg.get("agents", {}).get("reviewer", "auto"), codex_ready(cfg)
+        if reviewer != "claude" and codex is None:
+            out.append(("fix", "Codex is installed but not signed in", "codex login"))
+        elif reviewer == "codex" and codex is False:
+            out.append(("fix", "Codex should review, but it isn't installed", "install it, or remove reviewer = \"codex\""))
+        elif (reviewer == "claude" or codex is False) and not workers.get("review_command"):
+            out.append(("fix", "Claude would review, but workers has no review_command",
+                        "copy it from the example config, or install Codex; without it nothing merges"))
+        elif re.search(r"^\s*review: no reviewer", checked, re.M):
+            out.append(("fix", "The review has no reviewer (see the line from conductyr check)",
+                        "nothing merges without one"))
+        else:
+            out.append(("ok", "Conductyr has a reviewer", ""))
+    if "no verifier is left" in checked or re.search(r"^\s*(check|verify): no reviewer", checked, re.M):
+        out.append(("ok", "Ignore what conductyr check says above about check, verify or a verifier",
+                    "a release with your own workflow uses neither"))
+    out.append(("ok", "Your workflow updates Linear with its own sign-in; Conductyr needs only its read key", ""))
+    return out
+
+
 def check_builds(cfg, checked=""):
     """`checked` is what `conductyr check` printed."""
+    if external(cfg):
+        return check_workflow(cfg, checked)
     workers = cfg.get("workers", {})
     command = workers.get("command")
     if not command:
@@ -543,7 +614,11 @@ def check_settings(cfg):
         out.append(("ok", "autostart is off, so adding this release starts nothing", ""))
     out += check_lounge(cfg)
     if cfg.get("branch_flow", "release") == "release":
-        if cfg.get("workers", {}).get("command"):
+        if external(cfg):
+            out.append(("warn", "Once every issue is merged, each repo's whole release gets a review",
+                        "for up to $%g each; Conductyr files nothing in Linear for this release, so read what it finds yourself"
+                        % one))
+        elif cfg.get("workers", {}).get("command"):
             out.append(("warn", "Once every issue is merged, each repo's whole release gets a review",
                         "%s, for up to $%g each; a serious problem becomes a new issue%s, so leave room in the cap"
                         % ("it starts by itself" if schedule.get("autostart") else "with autostart on it starts by itself",
@@ -572,7 +647,13 @@ def main(argv):
         if not os.path.isfile(path):
             print("\nno such file: %s" % path)
             return 2
-        code, text = run("conductyr", "check", path, timeout=60)
+        try:
+            early = read_toml(path)
+        except Exception:
+            early = {}  # said below
+        # With your own workflow, each command is tried in each repo, for up to a minute.
+        tries = 2 * len(early.get("repos", [])) if external(early) else 0
+        code, text = run("conductyr", "check", path, timeout=60 + 65 * tries)
         print("\nconductyr check\n" + "\n".join("  " + line for line in text.splitlines()))
         rows += show("Config", [("ok", "conductyr check passed; read its warnings above", "")] if code == 0
                      else [("fix", "conductyr check failed", "fix what it says above first")])

@@ -139,6 +139,11 @@ def main(args):
                 if (r["slug"] == want if want and not one else
                     r["slug"] == one[0]["release"] if one else not r.get("is_finished"))]
     if want and not releases:
+        for r in data.get("releases", []):
+            if any(str(i.get("key")).lower() == want.lower() for i in r.get("left_for_later") or []):
+                print("%s was filed while %s ran, so it's left for later. Moving it to a startable status adds it to the release."
+                      % (want.upper(), r["slug"]))
+                return 0
         print("No release or issue called %s. See `conductyr list`." % want)
         return 2
     waiting = 0
@@ -163,6 +168,10 @@ def main(args):
         for i in one or sorted(mine, key=lambda i: order.get(i["state"], 4)):
             waiting += i["state"] == "needs_you"
             show_issue(i, reasons, bool(one))
+        if r.get("left_for_later") and not one:
+            print("  left for later: not built until moved to a startable status, and not holding the release")
+            for i in r["left_for_later"]:
+                print("    %s  %s" % (i.get("key"), i.get("title", "")))
         print()
     print("%d waiting on a person" % waiting if waiting else "Nothing here needs a person")
     return 1 if waiting else 0

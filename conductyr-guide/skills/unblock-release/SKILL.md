@@ -1,6 +1,6 @@
 ---
 name: unblock-release
-description: Find out why a Conductyr release or issue has stopped, explain it in plain words, and get it moving again. Covers questions waiting for an answer, parked and failed issues, fix rounds that go nowhere, a release the guard stopped, pull requests that won't merge, red CI, budgets, usage limits and a daemon that isn't running. Use whenever someone who uses Conductyr says something is stuck, stalled, blocked, parked, waiting, failing, looping or not merging, asks what "Needs you" means or how to answer a decision, or asks why nothing is happening, even if they don't name Conductyr's commands. Looks freely; asks before it restarts, answers or changes anything.
+description: Find out why a Conductyr release or issue has stopped, explain it in plain words, and get it moving again. Covers questions waiting for an answer, parked and failed issues, fix rounds that go nowhere, a release the guard stopped, a workflow of the person's own that ended without a pull request or needs a sign-in, pull requests that won't merge, red CI, budgets, usage limits and a daemon that isn't running. Use whenever someone who uses Conductyr says something is stuck, stalled, blocked, parked, waiting, failing, looping or not merging, asks what "Needs you" means or how to answer a decision, or asks why nothing is happening, even if they don't name Conductyr's commands. Looks freely; asks before it restarts, answers or changes anything.
 ---
 
 # Unblock a Conductyr release
@@ -62,7 +62,7 @@ A question about a change with no test takes only `approve` (merge without one) 
 
 ### Fix rounds that go nowhere
 
-After three, Conductyr asks what to do. Read each round's findings side by side first:
+After three, or one on an issue with the release's small label, Conductyr asks what to do. Read each round's findings side by side first:
 
 - **The same finding each time:** the agent doesn't understand it, or it can't be fixed inside this issue. Answer with the exact change, naming the file.
 - **New findings each time:** the change is too big or too clever. A simpler rule beats another round. Say what to drop.
@@ -70,20 +70,41 @@ After three, Conductyr asks what to do. Read each round's findings side by side 
 - **The round's work was fine but its result couldn't be read:** `result.json` or the error says so. Nothing is wrong with the code; one more round, told which part of the result was invalid, is enough.
 - **Findings about unlikely cases:** the person can take the change as it is and file the rest for later.
 
+The question offers three ways on, and any other answer counts as the first:
+
+- **One more round:** one runs, then Conductyr asks again.
+- **Review the branch again:** nothing starts until `conductyr review <issue>`.
+- **Take over by hand:** Conductyr leaves the issue to the person and stops listing it. Merging its pull request finishes it. `conductyr clear <issue>` hands it back.
+
 ### Parked, or failed three times
 
 - **Something is missing:** a tool, a permission, a key, or a setup step in a fresh worktree, such as a `.env` the agent wasn't allowed to create. The log shows a refused command or a failing install. Fix the config or the repo; clearing alone repeats the failure.
 - **The issue is the problem:** too big, unclear, or impossible from this repo. Rewrite or split it. If the write-issues skill is available, use it.
+- **Every run fails at once:** Claude Code's login may have ended. `claude auth status` shows it, and the person signs in again in their own terminal.
 - **A one-off:** a network error, a usage limit or a restart. Clear it.
 
-`conductyr clear <issue>` makes its earlier failures stop counting. If a fix round is what failed, `conductyr run <issue> --kind review_fix` carries on in the same worktree instead.
+`conductyr clear <issue>` makes its earlier failures stop counting. It also drops an open question without answering it. If a fix round is what failed, `conductyr run <issue> --kind review_fix` carries on in the same worktree instead.
 
 ### The release is stopped
 
 - **A person stopped it.** The reason is theirs, so ask whether it still holds.
 - **The guard stopped it,** because an agent tried a command that's never allowed. Find the command in the reason, and work out why the agent wanted it. If the issue led it there, change the issue. If the deny list blocks something harmless, narrow the entry. If it was only testing or quoting the command, the risk is low, but say in the issue not to run it. Then resume. Tell the person if the agent was reaching for something it had no reason to touch.
 
-Resuming starts everything the stop cut off, and all ready work, not only one issue.
+Not every refusal stops a release. A mistyped branch name, a wrong base or a shortened flag blocks only that command, though the third mistyped name in one run does stop it.
+
+Resuming starts everything the stop cut off, and all ready work, not only one issue. A build carries on in the same worktree, uncommitted edits included, so tell the person not to change anything there until it's running.
+
+### The release runs the person's own workflow
+
+The config says `[workflow] owner = "external"`. Conductyr starts their workflow, then reviews and merges its pull request. There are no plan checks or fix rounds, and `conductyr answer` can't reach the workflow.
+
+- **It ended without a ready pull request, or with more than one.** The reason ends with the last thing it said. Often it asked a question: settle that where the workflow asked it, such as in the Linear issue, then clear. A pull request that's still a draft, goes into the wrong branch, or has no issue key in its title or branch isn't found.
+- **A server needs a sign-in.** The person runs the command shown, types `/mcp` and signs in. Then clear.
+- **The check held twice, or the workflow changed nothing the second time.** Read the findings in the comment on the pull request. Someone fixes them there, then `conductyr review <issue>`, or the person merges it.
+- **It moved the issue, then failed.** Conductyr won't restart an issue that the workflow took out of a startable status. Fix the cause, look at what the run left behind, such as a claim or a branch, put the issue back in a startable status, then clear.
+- **The step after the merge asked something or failed.** The merge stands. Do what it asks, then clear, which only takes the question off the list. If the step failed twice, fix the cause first, because clearing may run it again.
+- **An issue never starts and isn't in the list.** It was probably filed while the release ran, so it's "left for later". Moving it to a startable status adds it to the release, and an agent may start on it.
+- **The release won't finish because of an issue that only tracks progress.** Name its label in `[mapping] tracking_labels`, then run `conductyr add`.
 
 ### A pull request won't merge
 
