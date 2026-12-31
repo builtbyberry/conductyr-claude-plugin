@@ -7,5 +7,7 @@
     "url": "https://conductyr.com"
   },
   "homepage": "https://conductyr.com/docs",
+  "repository": "https://github.com/builtbyberry/conductyr-claude-plugin",
+  "license": "MIT",
   "keywords": ["conductyr", "linear", "issues", "release", "agents"]
 }

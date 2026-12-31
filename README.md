@@ -28,3 +28,7 @@ See [what's in it](conductyr-guide/README.md).
 ```sh
 claude --plugin-dir ./conductyr-guide
 ```
+
+## License
+
+[MIT](LICENSE). Conductyr itself has its own license.
